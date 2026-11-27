@@ -1,5 +1,9 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
+from api.database.session import get_db
 from api.schemas.health import (
     HealthResponse,
     LivenessResponse,
@@ -28,7 +32,16 @@ async def liveness_check():
 
 
 @router.get("/ready", response_model=ReadinessResponse)
-async def readiness_check():
-    return {
-        "status": "ready",
-    }
+async def readiness_check(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+
+        return {
+            "status": "ready",
+        }
+
+    except SQLAlchemyError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database connection unavailable",
+        )
